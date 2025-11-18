@@ -4,6 +4,7 @@ import sys
 import subprocess
 import eyed3
 import re
+import time
 
 # yt set search_music true,exit
 #yt ddir (download directory),/(search terms), da 1,exit
@@ -12,6 +13,7 @@ RECORD_FILE = './tracks/listing.txt'
 
 def download_track(title, artist, album, final_path):
     listing = f'{title}:{artist}:{album}'
+    print(f'Working on listing {listing}')
     outgoing =  f'{final_path}/{re.sub(r'\W+', '', title)}{re.sub(r'\W+', '', artist)}{re.sub(r'\W+', '', album)}.mp3'
     
     with open(RECORD_FILE, 'a') as file:
@@ -20,9 +22,23 @@ def download_track(title, artist, album, final_path):
         index = file.read().find(listing)
 
     if(index == -1):
-        subprocess.run(['yt', f'set -t search_music true,set -t ddir ./tracks/tmp,/{title} {artist} {album},da 1,exit'])
-        tmpfiles = os.listdir('./tracks/tmp')
-        incoming = tmpfiles[0]
+        incoming = ''
+        download_index = 1
+        while(incoming == ''):
+            try:
+                subprocess.run(['yt', f'set -t search_music true,set -t ddir ./tracks/tmp,/{title} {artist} {album} -c music,da 1,exit'],stdout=open(os.devnull, 'wb'))
+                tmpfiles = os.listdir('./tracks/tmp')
+                incoming = tmpfiles[0]
+            except KeyboardInterrupt:
+                raise KeyboardInterrupt()
+            except:
+                print(f'Failed. Trying the next ({download_index})')
+                download_index += 1
+                if(download_index > 25):
+                    print('Failed too many times. Moving on')
+                    return
+
+        print(f'Found {incoming}')
     
         song = eyed3.load(f'./tracks/tmp/{incoming}')
         tag = song.tag
@@ -35,7 +51,7 @@ def download_track(title, artist, album, final_path):
     os.makedirs(final_path, exist_ok=True)
     
     if(index == -1):
-        print(f'{incoming} {final_path}, {title}, {artist}, {album}')
+        print(f'New origin {title}, {artist}, {album}')
         shutil.move(f'./tracks/tmp/{incoming}', outgoing)
         with open(RECORD_FILE, 'a') as file:
             file.write(f'{listing}\t{outgoing}\n')
@@ -46,6 +62,7 @@ def download_track(title, artist, album, final_path):
             origin = data.split('\t')[1].split('\n')[0]
             name = os.path.basename(origin)
         try:
+            print(f'Linking {title}, {artist}, {album}')
             os.link(origin, outgoing)
         except:
             print(f'Could not link existing file {title} ({artist}) to {final_path}')
