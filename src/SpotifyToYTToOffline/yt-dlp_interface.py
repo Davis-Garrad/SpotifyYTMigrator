@@ -3,6 +3,7 @@ import shutil
 import sys
 import subprocess
 import eyed3
+import re
 
 # yt set search_music true,exit
 #yt ddir (download directory),/(search terms), da 1,exit
@@ -11,6 +12,7 @@ RECORD_FILE = './tracks/listing.txt'
 
 def download_track(title, artist, album, final_path):
     listing = f'{title}:{artist}:{album}'
+    outgoing =  f'{final_path}/{re.sub(r'\W+', '', title)}{re.sub(r'\W+', '', artist)}{re.sub(r'\W+', '', album)}.mp3'
     
     with open(RECORD_FILE, 'a') as file:
         file.close() # make sure it exists
@@ -34,9 +36,9 @@ def download_track(title, artist, album, final_path):
     
     if(index == -1):
         print(f'{incoming} {final_path}, {title}, {artist}, {album}')
-        shutil.move(f'./tracks/tmp/{incoming}', f'{final_path}/{title}{artist}{album}.mp3')
+        shutil.move(f'./tracks/tmp/{incoming}', outgoing)
         with open(RECORD_FILE, 'a') as file:
-            file.write(f'{listing}\t{final_path}/{incoming}\n')
+            file.write(f'{listing}\t{outgoing}\n')
     else:
         origin = ''
         with open(RECORD_FILE, 'r') as file:
@@ -44,7 +46,7 @@ def download_track(title, artist, album, final_path):
             origin = data.split('\t')[1].split('\n')[0]
             name = os.path.basename(origin)
         try:
-            os.link(origin, final_path+'/'+name)
+            os.link(origin, outgoing)
         except:
             print(f'Could not link existing file {title} ({artist}) to {final_path}')
         
